@@ -38,10 +38,13 @@ namespace exchange::utils
             }
             basePtr = static_cast<std::byte *>(ptr);
 
+            const auto replayLogDir = std::filesystem::path(REPLAY_LOG_DIR);
+            std::filesystem::create_directory(replayLogDir);
             // There should not already be a log file with the same name
-            const std::filesystem::path filePath = std::filesystem::path(REPLAY_LOG_DIR) / (std::to_string(seed) + ".log");
+            const std::filesystem::path filePath = replayLogDir / (std::to_string(seed) + ".log");
             // TODO: DEBUG ONLY: Remove O_EXCL
             fd = open(filePath.c_str(), O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR);
+            std::cerr << "[LOGGER] fd = " << fd << std::endl;
             if (fd < 0)
             {
                 perror("open");
