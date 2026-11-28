@@ -26,6 +26,8 @@ namespace exchange::session
 
     class SessionManager
     {
+        using FileDescriptor = int;
+
     public:
         SessionManager(OrderQueue &_incoming,
                        TradeQueue &_outgoing,
@@ -79,7 +81,7 @@ namespace exchange::session
                     {
                         continue;
                     }
-                    int fd = it->second;
+                    FileDescriptor fd = it->second;
 
                     // Send while holding the lock to prevent this client from disconnecting right now
                     if (::send(fd, &e, sizeof(e), MSG_DONTWAIT | MSG_NOSIGNAL) < static_cast<ssize_t>(sizeof(e)))
@@ -109,12 +111,12 @@ namespace exchange::session
         OrderQueue &incoming;
         asio::io_context context;
         asio::ip::tcp::acceptor acceptor;
-        std::unordered_map<int, std::pair<asio::ip::tcp::socket *, AlignedOrder *>> slots;
+        std::unordered_map<FileDescriptor, std::pair<asio::ip::tcp::socket *, AlignedOrder *>> slots;
 
         // Shared between sender and receiver
         // TODO: There has to be a better way to ensure no false sharing
         alignas(64) std::mutex mtx;
-        std::unordered_map<ClientId, int> fds; // TODO: Use the improved SlabAllocator for this
+        std::unordered_map<ClientId, FileDescriptor> fds; // TODO: Use the improved SlabAllocator for this
 
         // Sender-only
         alignas(64) TradeQueue &outgoing;
@@ -133,7 +135,7 @@ namespace exchange::session
                         auto messagePtr = messageAllocator.allocate(1);
                         std::construct_at(socketPtr, std::move(socket));
 
-                        int fd = socketPtr->native_handle();
+                        FileDescriptor fd = socketPtr->native_handle();
                         {
                             std::lock_guard lg(mtx);
                             fds[clientId] = fd;
@@ -181,7 +183,7 @@ namespace exchange::session
 
         void disconnectClient(const ClientId clientId)
         {
-            int fd;
+            FileDescriptor fd;
             {
                 std::lock_guard lg(mtx);
                 auto it = fds.find(clientId);

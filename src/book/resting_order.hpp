@@ -13,14 +13,16 @@ namespace exchange::book
 
     struct RestingOrder
     {
-        RestingOrder(const Order o_) : clientId(o_.clientId), quantity(o_.quantity), next(nullptr) {}
+        RestingOrder(Order _o) noexcept : o(_o), prev(nullptr), next(nullptr) {}
 
-        ClientId clientId;
-        Quantity quantity;
+        Order o;
+        RestingOrder *prev;
         RestingOrder *next;
     };
 
-    using AlignedRestingOrder = CacheAligned<RestingOrder, 32>;
+    using AlignedRestingOrder = CacheAligned<RestingOrder>;
 
+    static_assert(std::is_nothrow_constructible_v<RestingOrder, Order>);
+    static_assert(std::is_trivially_destructible_v<RestingOrder>);
     static_assert(sizeof(AlignedRestingOrder) <= 64U, "Resting order does not fit in a cache line");
 }

@@ -5,6 +5,8 @@
 
 namespace exchange::core
 {
+    using OrderId = std::uint64_t;
+
     using ClientId = std::uint64_t;
 
     using Price = std::int64_t;
@@ -26,6 +28,7 @@ namespace exchange::core
         LIMIT,
         MARKET,
         IOC,
+        CANCEL,
     };
 
     inline std::ostream &operator<<(std::ostream &os, const Side &s) noexcept
@@ -54,6 +57,10 @@ namespace exchange::core
         else if (t == OrderType::IOC)
         {
             os << "IOC";
+        }
+        else if (t == OrderType::CANCEL)
+        {
+        os << "CANCEL";
         }
         return os;
     }

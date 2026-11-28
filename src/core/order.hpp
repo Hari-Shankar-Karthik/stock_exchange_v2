@@ -11,11 +11,12 @@ namespace exchange::core
     struct Order
     {
         OrderType orderType;
-        Side side;
+        Side side;                     // irrelevant for CANCEL orders
+        Quantity quantity;             // irrelevant for CANCEL orders
+        OrderId orderId;               // set by the client - used to cancel/modify orders
         SequenceNumber sequenceNumber; // set by the exchange
         ClientId clientId;             // set by the exchange
         Price price;                   // only relevant for LIMIT orders
-        Quantity quantity;
     };
 
     using utils::CacheAligned;
@@ -25,10 +26,11 @@ namespace exchange::core
     {
         os << "Order(orderType=" << o.orderType
            << ", side=" << o.side
+           << ", quantity=" << o.quantity
+           << ", orderId=" << o.orderId
            << ", sequenceNumber=" << o.sequenceNumber
            << ", clientId=" << o.clientId
-           << ", price=" << o.price
-           << ", quantity=" << o.quantity << ")";
+           << ", price=" << o.price << ")";
 
         return os;
     }

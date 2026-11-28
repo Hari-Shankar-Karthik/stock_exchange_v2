@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <unordered_map>
 
 #include "book/price_level.hpp"
 #include "book/resting_order.hpp"
@@ -8,6 +9,7 @@
 #include "core/types.hpp"
 #include "helper/types.hpp"
 #include "utils/cache_aligned.hpp"
+#include "utils/pair_hash.hpp"
 #include "utils/slab_allocator.hpp"
 
 namespace exchange::book
@@ -16,6 +18,7 @@ namespace exchange::book
     using core::ExecutionId;
     using core::MAX_LEVELS;
     using core::MAX_RESTING_ORDERS;
+    using core::OrderId;
     using core::OrderType;
     using core::Price;
     using core::Side;
@@ -24,6 +27,9 @@ namespace exchange::book
 
     template <typename K, typename V, typename Compare, std::size_t N>
     using SlabMap = std::map<K, V, Compare, SlabAllocator<std::pair<const K, V>, N>>;
+
+    template <typename K, typename V, std::size_t N, typename Hash = std::hash<K>>
+    using SlabUnorderedMap = std::unordered_map<K, V, Hash, std::equal_to<K>, SlabAllocator<std::pair<const K, V>, N>>;
 
     class OrderBook
     {
@@ -37,84 +43,123 @@ namespace exchange::book
         void process(Order o) noexcept
         {
             std::cerr << "[ENGINE] Processing " << o << std::endl;
-            if (o.orderType == OrderType::MARKET)
+            if (o.orderType == OrderType::CANCEL)
             {
-                o.price = o.side == Side::BUY ? INT64_MAX : INT64_MIN;
+                const auto key = std::make_pair(o.clientId, o.orderId);
+
+                // It's possible that the order got traded before the cancel came through
+                auto it = activeOrders.find(key);
+                if (it != activeOrders.end())
+                {
+                    RestingOrder *ptr = it->second;
+                    const Side side = ptr->o.side;
+                    const Price price = ptr->o.price;
+                    activeOrders.erase(it);
+
+                    if (side == Side::BUY)
+                    {
+                        bidHalf[price].erase(ptr);
+                        if (bidHalf[price].empty())
+                        {
+                            bidHalf.erase(price);
+                        }
+                    }
+                    else if (side == Side::SELL)
+                    {
+                        askHalf[price].erase(ptr);
+                        if (askHalf[price].empty())
+                        {
+                            askHalf.erase(price);
+                        }
+                    }
+
+                    restingOrderAllocator.deallocate(static_cast<AlignedRestingOrder *>(ptr), 1);
+                }
             }
-            if (o.side == Side::BUY)
+            else if (o.side == Side::BUY)
             {
+                if (o.orderType == OrderType::MARKET)
+                {
+                    o.price = INT64_MAX;
+                }
                 for (auto it = askHalf.begin(); it != askHalf.end() && it->first <= o.price && o.quantity;)
                 {
-                    RestingOrder *&head = it->second.head;
-                    while (head && o.quantity)
+                    PriceLevel &priceLevel = it->second;
+                    while (!priceLevel.empty() && o.quantity)
                     {
-                        if (o.quantity >= head->quantity)
+                        RestingOrder *head = priceLevel.head();
+                        if (o.quantity >= head->o.quantity)
                         {
-                            publishTrade(o.clientId, head->clientId, it->first, head->quantity);
-                            o.quantity -= head->quantity;
-                            const auto newHead = head->next;
+                            publishTrade(o.clientId, head->o.clientId, it->first, head->o.quantity);
+                            o.quantity -= head->o.quantity;
+                            priceLevel.erase(head);
+                            activeOrders.erase({head->o.clientId, head->o.orderId});
                             restingOrderAllocator.deallocate(static_cast<AlignedRestingOrder *>(head), 1);
-                            head = newHead;
                         }
                         else
                         {
-                            publishTrade(o.clientId, head->clientId, it->first, o.quantity);
-                            head->quantity -= o.quantity;
+                            publishTrade(o.clientId, head->o.clientId, it->first, o.quantity);
+                            head->o.quantity -= o.quantity;
                             o.quantity = 0;
                         }
                     }
-                    if (!head)
+
+                    if (!priceLevel.empty())
                     {
-                        it = askHalf.erase(it);
+                        break;
                     }
-                    else
-                    {
-                        ++it;
-                    }
+                    it = askHalf.erase(it);
                 }
+
                 if (o.quantity && o.orderType == OrderType::LIMIT)
                 {
                     RestingOrder *ptr = restingOrderAllocator.allocate(1);
                     std::construct_at(ptr, o);
                     bidHalf[o.price].insert(ptr);
+                    activeOrders[{o.clientId, o.orderId}] = ptr;
                 }
             }
-            else
+            else if (o.side == Side::SELL)
             {
+                if (o.orderType == OrderType::MARKET)
+                {
+                    o.price = INT64_MIN;
+                }
                 for (auto it = bidHalf.begin(); it != bidHalf.end() && it->first >= o.price && o.quantity;)
                 {
-                    RestingOrder *&head = it->second.head;
-                    while (head && o.quantity)
+                    PriceLevel &priceLevel = it->second;
+                    while (!priceLevel.empty() && o.quantity)
                     {
-                        if (o.quantity >= head->quantity)
+                        RestingOrder *head = priceLevel.head();
+                        if (o.quantity >= head->o.quantity)
                         {
-                            publishTrade(head->clientId, o.clientId, it->first, head->quantity);
-                            o.quantity -= head->quantity;
-                            const auto newHead = head->next;
+                            publishTrade(head->o.clientId, o.clientId, it->first, head->o.quantity);
+                            o.quantity -= head->o.quantity;
+                            priceLevel.erase(head);
+                            activeOrders.erase({head->o.clientId, head->o.orderId});
                             restingOrderAllocator.deallocate(static_cast<AlignedRestingOrder *>(head), 1);
-                            head = newHead;
                         }
                         else
                         {
-                            publishTrade(head->clientId, o.clientId, it->first, o.quantity);
-                            head->quantity -= o.quantity;
+                            publishTrade(head->o.clientId, o.clientId, it->first, o.quantity);
+                            head->o.quantity -= o.quantity;
                             o.quantity = 0;
                         }
                     }
-                    if (!head)
+
+                    if (!priceLevel.empty())
                     {
-                        it = bidHalf.erase(it);
+                        break;
                     }
-                    else
-                    {
-                        ++it;
-                    }
+                    it = bidHalf.erase(it);
                 }
+
                 if (o.quantity && o.orderType == OrderType::LIMIT)
                 {
                     RestingOrder *ptr = restingOrderAllocator.allocate(1);
                     std::construct_at(ptr, o);
                     askHalf[o.price].insert(ptr);
+                    activeOrders[{o.clientId, o.orderId}] = ptr;
                 }
             }
         }
@@ -129,6 +174,7 @@ namespace exchange::book
         SlabMap<Price, PriceLevel, std::greater<Price>, MAX_LEVELS> bidHalf;
         // TODO: [FUTURE] Have a common allocator across symbols for better cache locality.
         SlabAllocator<AlignedRestingOrder, MAX_RESTING_ORDERS> restingOrderAllocator;
+        SlabUnorderedMap<std::pair<ClientId, OrderId>, RestingOrder *, MAX_RESTING_ORDERS, PairHash> activeOrders;
 
         void publishTrade(const ClientId buyerId, const ClientId sellerId, const Price price, const Quantity quantity) noexcept
         {

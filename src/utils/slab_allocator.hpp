@@ -31,6 +31,11 @@ namespace exchange::utils
             }
         }
 
+        template <typename U>
+        SlabAllocator(const SlabAllocator<U, N> &) : SlabAllocator()
+        {
+        }
+
         ~SlabAllocator()
         {
             delete[] buffer;
