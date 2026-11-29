@@ -42,7 +42,7 @@ namespace exchange::book
         // TODO: Clean and speed this code up
         void process(Order o) noexcept
         {
-            std::cerr << "[ENGINE] Processing " << o << std::endl;
+            // std::cerr << "[ENGINE] Processing " << o << std::endl;
             if (o.orderType == OrderType::CANCEL)
             {
                 const auto key = std::make_pair(o.clientId, o.orderId);
