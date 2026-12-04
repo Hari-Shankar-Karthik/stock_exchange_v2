@@ -25,12 +25,6 @@ namespace exchange::book
     using utils::CacheAligned;
     using utils::SlabAllocator;
 
-    template <typename K, typename V, typename Compare, std::size_t N>
-    using SlabMap = std::map<K, V, Compare, SlabAllocator<std::pair<const K, V>, N>>;
-
-    template <typename K, typename V, std::size_t N, typename Hash = std::hash<K>>
-    using SlabUnorderedMap = std::unordered_map<K, V, Hash, std::equal_to<K>, SlabAllocator<std::pair<const K, V>, N>>;
-
     class OrderBook
     {
     public:
@@ -169,11 +163,23 @@ namespace exchange::book
         ExecutionId currExecId{0};
         TradeQueue &tradeEvents;
         TradeQueue &marketData;
+
+        using Level = std::pair<const Price, PriceLevel>;
+        using LevelAlloc = SlabAllocator<Level, MAX_LEVELS>;
+
+        template <typename Compare>
+        using LevelMap = std::map<Price, PriceLevel, Compare, LevelAlloc>;
+
         // TODO: [META] Maybe both maps should share an allocator? Better cache locality?
-        SlabMap<Price, PriceLevel, std::less<Price>, MAX_LEVELS> askHalf;
-        SlabMap<Price, PriceLevel, std::greater<Price>, MAX_LEVELS> bidHalf;
+        LevelMap<std::less<Price>> askHalf;
+        LevelMap<std::greater<Price>> bidHalf;
+
+        template <typename K, typename V, std::size_t N, typename Hash = std::hash<K>>
+        using SlabUnorderedMap = std::unordered_map<K, V, Hash, std::equal_to<K>, SlabAllocator<std::pair<const K, V>, N>>;
+
         // TODO: [FUTURE] Have a common allocator across symbols for better cache locality.
         SlabAllocator<AlignedRestingOrder, MAX_RESTING_ORDERS> restingOrderAllocator;
+
         SlabUnorderedMap<std::pair<ClientId, OrderId>, RestingOrder *, MAX_RESTING_ORDERS, PairHash> activeOrders;
 
         void publishTrade(const ClientId buyerId, const ClientId sellerId, const Price price, const Quantity quantity) noexcept

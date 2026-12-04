@@ -2,3 +2,4 @@
 build
 notes
 *.log
+bench_results
