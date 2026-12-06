@@ -156,7 +156,7 @@ namespace exchange::session
             asio::async_read(
                 *socketPtr,
                 asio::buffer(messagePtr, sizeof(Order)),
-                [this, socketPtr, messagePtr, clientId](const asio::error_code &ec, std::size_t bytesRead)
+                [this, socketPtr, messagePtr, clientId](const asio::error_code &ec, std::size_t)
                 {
                     // If a disconnect was issued while waiting, the read would have been cancelled
                     // The disconnect may occur after the read but before the handler
