@@ -10,6 +10,7 @@ namespace exchange::core
 {
     struct Order
     {
+        SymbolId symbolId;
         OrderType orderType;
         Side side;                     // irrelevant for CANCEL orders
         Quantity quantity;             // irrelevant for CANCEL orders
@@ -24,7 +25,8 @@ namespace exchange::core
 
     inline std::ostream &operator<<(std::ostream &os, const Order &o)
     {
-        os << "Order(orderType=" << o.orderType
+        os << "Order(symbolId=" << o.symbolId
+           << ", orderType=" << o.orderType
            << ", side=" << o.side
            << ", quantity=" << o.quantity
            << ", orderId=" << o.orderId

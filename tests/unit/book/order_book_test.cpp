@@ -4,9 +4,13 @@
 #include "core/constants.hpp"
 #include "core/order.hpp"
 #include "core/trade_event.hpp"
+#include "helper/types.hpp"
+#include "utils/slab_allocator.hpp"
 
+using exchange::book::AlignedRestingOrder;
 using exchange::book::OrderBook;
 using exchange::core::ClientId;
+using exchange::core::ExecutionId;
 using exchange::core::MAX_RESTING_ORDERS;
 using exchange::core::Order;
 using exchange::core::OrderId;
@@ -15,28 +19,40 @@ using exchange::core::Price;
 using exchange::core::Quantity;
 using exchange::core::SequenceNumber;
 using exchange::core::Side;
+using exchange::core::SymbolId;
 using exchange::core::TradeEvent;
 using exchange::helper::TradeQueue;
+using exchange::utils::SlabAllocator;
 
 struct OrderBookTest : public ::testing::Test
 {
-    OrderBookTest()
-        : book(tradeEvents, marketData)
-    {
-    }
+    static constexpr SymbolId SYMBOL = 0;
 
     void processLimitOrder(Side side, Quantity quantity, OrderId orderId, SequenceNumber seqNum, ClientId clientId, Price price)
     {
-        book.process(Order{OrderType::LIMIT, side, quantity, orderId, seqNum, clientId, price});
+        process(Order{SYMBOL, OrderType::LIMIT, side, quantity, orderId, seqNum, clientId, price});
     }
 
     void cancelOrder(OrderId orderId, SequenceNumber seqNum, ClientId clientId)
     {
         // side, quantity and price are irrelevant for CANCEL
-        book.process(Order{OrderType::CANCEL, Side::BUY, 0, orderId, seqNum, clientId, 0});
+        process(Order{SYMBOL, OrderType::CANCEL, Side::BUY, 0, orderId, seqNum, clientId, 0});
     }
 
-    TradeQueue tradeEvents, marketData;
+    void process(const Order &o)
+    {
+        book.process(
+            o,
+            restingOrderAllocator,
+            [this](const ClientId buyerId, const ClientId sellerId, const Price price, const Quantity quantity)
+            {
+                tradeEvents.push(TradeEvent{++currExecId, buyerId, sellerId, price, quantity});
+            });
+    }
+
+    ExecutionId currExecId{0};
+    TradeQueue tradeEvents;
+    SlabAllocator<AlignedRestingOrder, MAX_RESTING_ORDERS> restingOrderAllocator;
     OrderBook book;
 };
 

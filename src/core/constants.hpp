@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+#include "core/types.hpp"
+
 namespace exchange::core
 {
     constexpr std::size_t INCOMING_BUFFER_SIZE = 1 << 10; // 1 << 20
@@ -17,4 +19,6 @@ namespace exchange::core
     static_assert(!(PAGE_SIZE_BYTES & (PAGE_SIZE_BYTES - 1)), "Page size should be a power of 2");
 
     constexpr std::uint64_t REPLAY_LOG_PAGES = 2;
+
+    constexpr SymbolId NUM_SYMBOLS = 4;
 }

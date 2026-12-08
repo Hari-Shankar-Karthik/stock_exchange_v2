@@ -9,6 +9,8 @@ namespace exchange::core
 
     using ClientId = std::uint64_t;
 
+    using SymbolId = std::uint64_t;
+
     using Price = std::int64_t;
 
     using Quantity = std::uint32_t;

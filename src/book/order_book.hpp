@@ -28,13 +28,9 @@ namespace exchange::book
     class OrderBook
     {
     public:
-        OrderBook(TradeQueue &_tradeEvents, TradeQueue &_marketData) noexcept
-            : tradeEvents(_tradeEvents), marketData(_marketData)
-        {
-        }
-
         // TODO: Clean and speed this code up
-        void process(Order o) noexcept
+        template <typename RestingOrderAllocator, typename Handler>
+        void process(Order o, RestingOrderAllocator &restingOrderAllocator, Handler &&publishTrade) noexcept
         {
             // std::cerr << "[ENGINE] Processing " << o << std::endl;
             if (o.orderType == OrderType::CANCEL)
@@ -159,11 +155,6 @@ namespace exchange::book
         }
 
     private:
-        // Events represent individual fill reports, market data is broadcast to all subscribers
-        ExecutionId currExecId{0};
-        TradeQueue &tradeEvents;
-        TradeQueue &marketData;
-
         using Level = std::pair<const Price, PriceLevel>;
         using LevelAlloc = SlabAllocator<Level, MAX_LEVELS>;
 
@@ -177,16 +168,6 @@ namespace exchange::book
         template <typename K, typename V, std::size_t N, typename Hash = std::hash<K>>
         using SlabUnorderedMap = std::unordered_map<K, V, Hash, std::equal_to<K>, SlabAllocator<std::pair<const K, V>, N>>;
 
-        // TODO: [FUTURE] Have a common allocator across symbols for better cache locality.
-        SlabAllocator<AlignedRestingOrder, MAX_RESTING_ORDERS> restingOrderAllocator;
-
         SlabUnorderedMap<std::pair<ClientId, OrderId>, RestingOrder *, MAX_RESTING_ORDERS, PairHash> activeOrders;
-
-        void publishTrade(const ClientId buyerId, const ClientId sellerId, const Price price, const Quantity quantity) noexcept
-        {
-            TradeEvent e{++currExecId, buyerId, sellerId, price, quantity};
-            tradeEvents.push(e);
-            marketData.push(e);
-        }
     };
 }
