@@ -44,3 +44,15 @@ target_include_directories(order_book_bench PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(order_book_bench PRIVATE exchange_options benchmark::benchmark)
+
+# Multi-symbol benchmark: real engine books vs a std-library reference book (see multi_symbol_bench.cpp).
+# Built with larger book capacities than the defaults so the working set can outgrow the CPU caches:
+# 1 << 18 resting orders is 16 MiB per slab. Note the per-book slabs scale with the number of symbols.
+add_executable(multi_symbol_bench multi_symbol_bench.cpp)
+target_include_directories(multi_symbol_bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_compile_definitions(multi_symbol_bench PRIVATE
+    EXCHANGE_MAX_RESTING_ORDERS=262144
+    EXCHANGE_MAX_LEVELS=4096)
+target_link_libraries(multi_symbol_bench PRIVATE exchange_options benchmark::benchmark)
