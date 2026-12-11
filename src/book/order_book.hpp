@@ -10,7 +10,7 @@
 #include "helper/types.hpp"
 #include "utils/cache_aligned.hpp"
 #include "utils/pair_hash.hpp"
-#include "utils/slab_allocator.hpp"
+#include "utils/buddy_allocator.hpp"
 
 namespace exchange::book
 {
@@ -23,7 +23,7 @@ namespace exchange::book
     using core::Price;
     using core::Side;
     using utils::CacheAligned;
-    using utils::SlabAllocator;
+    using utils::BuddyAllocator;
 
     class OrderBook
     {
@@ -155,19 +155,21 @@ namespace exchange::book
         }
 
     private:
+        template <typename T, std::size_t N>
+        using BuddyAlloc = BuddyAllocator<T, sizeof(T) * N>;
+
         using Level = std::pair<const Price, PriceLevel>;
-        using LevelAlloc = SlabAllocator<Level, MAX_LEVELS>;
 
         template <typename Compare>
-        using LevelMap = std::map<Price, PriceLevel, Compare, LevelAlloc>;
+        using LevelMap = std::map<Price, PriceLevel, Compare, BuddyAlloc<Level, MAX_LEVELS>>;
 
         // TODO: [META] Maybe both maps should share an allocator? Better cache locality?
         LevelMap<std::less<Price>> askHalf;
         LevelMap<std::greater<Price>> bidHalf;
 
         template <typename K, typename V, std::size_t N, typename Hash = std::hash<K>>
-        using SlabUnorderedMap = std::unordered_map<K, V, Hash, std::equal_to<K>, SlabAllocator<std::pair<const K, V>, N>>;
+        using ActiveOrderMap = std::unordered_map<K, V, Hash, std::equal_to<K>, BuddyAlloc<std::pair<const K, V>, N>>;
 
-        SlabUnorderedMap<std::pair<ClientId, OrderId>, RestingOrder *, MAX_RESTING_ORDERS, PairHash> activeOrders;
+        ActiveOrderMap<std::pair<ClientId, OrderId>, RestingOrder *, MAX_RESTING_ORDERS, PairHash> activeOrders;
     };
 }

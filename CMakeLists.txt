@@ -14,7 +14,6 @@ include(ProjectOptions) # defines exchange_options
 include(Asio) # defines asio::asio
 
 add_subdirectory(src)
-add_subdirectory(tools)
 
 if(EXCHANGE_BUILD_TESTS)
     enable_testing() # must be called in the top-level file so `ctest` works from build/
