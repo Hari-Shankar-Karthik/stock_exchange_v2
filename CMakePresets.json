@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "debug",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "EXCHANGE_BUILD_BENCH": "ON"
+      }
+    },
+    {
+      "name": "bench",
+      "binaryDir": "${sourceDir}/build/bench",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "EXCHANGE_BUILD_APPS": "OFF",
+        "EXCHANGE_BUILD_BENCH": "ON",
+        "EXCHANGE_BUILD_TESTS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "bench", "configurePreset": "bench" }
+  ]
+}

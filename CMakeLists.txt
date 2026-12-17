@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(EXCHANGE_BUILD_APPS "Build the exchange and parse executables" ON)
 option(EXCHANGE_BUILD_TESTS "Build unit/integration tests" ON)
 option(EXCHANGE_BUILD_BENCH "Build benchmarks" OFF)
 

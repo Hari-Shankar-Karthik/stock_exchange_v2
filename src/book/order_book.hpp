@@ -159,9 +159,10 @@ namespace exchange::book
         using BuddyAlloc = BuddyAllocator<T, sizeof(T) * N>;
 
         using Level = std::pair<const Price, PriceLevel>;
+        using LevelAlloc = BuddyAlloc<Level, MAX_LEVELS>;
 
         template <typename Compare>
-        using LevelMap = std::map<Price, PriceLevel, Compare, BuddyAlloc<Level, MAX_LEVELS>>;
+        using LevelMap = std::map<Price, PriceLevel, Compare, LevelAlloc>;
 
         // TODO: [META] Maybe both maps should share an allocator? Better cache locality?
         LevelMap<std::less<Price>> askHalf;
